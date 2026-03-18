@@ -40,6 +40,92 @@ Light Gaussian implementation: [This link](https://github.com/pablodawson/4DGaus
 
 Please follow the [3D-GS](https://github.com/graphdeco-inria/gaussian-splatting) to install the relative packages.
 
+### Docker Compose setup for prepared datasets
+
+If you want a host-safe setup on a modern NVIDIA GPU, you can build and run the project with Docker Compose instead of the original conda environment.
+
+Requirements:
+
+- Docker with Compose support
+- NVIDIA Container Toolkit
+- Prepared datasets mounted under `data/`
+
+Build the image:
+
+```bash
+docker compose build
+```
+
+Open a shell in the container:
+
+```bash
+docker compose run --rm app
+```
+
+Run a training command on a prepared dataset:
+
+```bash
+docker compose run --rm app python train.py -s data/dnerf/bouncingballs --port 6017 --expname "dnerf/bouncingballs" --configs arguments/dnerf/bouncingballs.py
+```
+
+Run rendering:
+
+```bash
+docker compose run --rm app python render.py --model_path output/dnerf/bouncingballs --skip_train --configs arguments/dnerf/bouncingballs.py
+```
+
+The Docker build applies a small compatibility patch to the bundled CUDA submodules at image-build time so they compile against the modern PyTorch/CUDA stack used here.
+
+### Local Python viewer prototype
+
+There is now a small single-process Python viewer prototype under `viewer/` that uses the repo renderer directly for inspection on the rendering machine.
+
+Smoke-test one frame:
+
+```bash
+docker compose run --rm app python viewer/smoke_test.py --model_path output/hypernerf/3dprinter --source_path data/hypernerf/vrig/3dprinter --configs arguments/hypernerf/3dprinter.py --iteration -1
+```
+
+Launch the local GUI viewer on the rendering machine:
+
+```bash
+docker compose run --rm app python viewer/app.py --model_path output/hypernerf/3dprinter --source_path data/hypernerf/vrig/3dprinter --configs arguments/hypernerf/3dprinter.py --iteration -1
+```
+
+Or use the dedicated X11-enabled service:
+
+```bash
+export DISPLAY=${DISPLAY:-:12.0}
+export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
+docker compose run --rm python-viewer
+```
+
+If your session is X11-forwarded and `DISPLAY` looks like `localhost:10.0`, the container entrypoint rewrites it to the matching local X socket automatically.
+
+For SSH X11 forwarding, keep the forwarded `localhost:N.0` display from your current shell and prefer trusted forwarding (`ssh -Y`) if untrusted forwarding blocks Qt.
+
+Override the default scene with environment variables if needed:
+
+```bash
+VIEWER_MODEL_PATH=output/hypernerf/another_scene \
+VIEWER_SOURCE_PATH=data/hypernerf/vrig/another_scene \
+VIEWER_CONFIG=arguments/hypernerf/another_scene.py \
+docker compose run --rm python-viewer
+```
+
+Current features:
+
+- preset train/test/video camera selection
+- time slider and play/pause ping-pong playback
+- mouse orbit, pan, and zoom
+- screenshot export
+
+Notes:
+
+- This Compose setup targets modern CUDA 12 hardware and uses `uv` inside the container.
+- It assumes you already have prepared datasets and does not install COLMAP.
+- Outputs are written to `output/` on the host through a bind mount.
+
 ```bash
 git clone https://github.com/hustvl/4DGaussians
 cd 4DGaussians

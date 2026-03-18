@@ -1,0 +1,17 @@
+.git
+.gitmodules
+.ipynb_checkpoints
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.so
+*.a
+*.o
+*.obj
+*.ipynb
+assets/
+data/
+output/
+viewers/
+SIBR_viewers/

@@ -1,0 +1,65 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: 4dgaussians:compose
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      PYTHONUNBUFFERED: "1"
+      TORCH_CUDA_ARCH_LIST: 12.0+PTX
+    ports:
+      - "6017:6017"
+    volumes:
+      - ./data:/workspace/data
+      - ./output:/workspace/output
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: bash
+
+  python-viewer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: 4dgaussians:compose
+    working_dir: /workspace
+    network_mode: host
+    stdin_open: true
+    tty: true
+    environment:
+      DISPLAY: ${DISPLAY}
+      XAUTHORITY: ${XAUTHORITY:-$HOME/.Xauthority}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+      QT_X11_NO_MITSHM: "1"
+      PYTHONUNBUFFERED: "1"
+      TORCH_CUDA_ARCH_LIST: 12.0+PTX
+      VIEWER_MODEL_PATH: ${VIEWER_MODEL_PATH:-output/hypernerf/3dprinter}
+      VIEWER_SOURCE_PATH: ${VIEWER_SOURCE_PATH:-data/hypernerf/vrig/3dprinter}
+      VIEWER_CONFIG: ${VIEWER_CONFIG:-arguments/hypernerf/3dprinter.py}
+      VIEWER_ITERATION: ${VIEWER_ITERATION:--1}
+      VIEWER_WIDTH: ${VIEWER_WIDTH:-960}
+      VIEWER_HEIGHT: ${VIEWER_HEIGHT:-540}
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${XAUTHORITY:-$HOME/.Xauthority}:${XAUTHORITY:-$HOME/.Xauthority}:ro
+      - ./data:/workspace/data
+      - ./output:/workspace/output
+    gpus: all
+    entrypoint: ["/usr/local/bin/python-viewer-entrypoint"]
+    command: >-
+      python viewer/app.py
+      --model_path ${VIEWER_MODEL_PATH:-output/hypernerf/3dprinter}
+      --source_path ${VIEWER_SOURCE_PATH:-data/hypernerf/vrig/3dprinter}
+      --configs ${VIEWER_CONFIG:-arguments/hypernerf/3dprinter.py}
+      --iteration ${VIEWER_ITERATION:--1}
+      --width ${VIEWER_WIDTH:-960}
+      --height ${VIEWER_HEIGHT:-540}
